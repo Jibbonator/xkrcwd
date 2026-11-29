@@ -33,7 +33,8 @@ COPY run.sh /run.sh
 RUN chmod 0755 /run.sh
 
 ENV NODE64_DATA_DIR=/data \
-    NODE64_HTTP_PORT=8080
+    NODE64_HTTP_PORT=8080 \
+    INGRESS_PORT=8099
 
 LABEL io.hass.version="${BUILD_VERSION}" \
       io.hass.type="app" \

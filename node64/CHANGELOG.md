@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.14.3
+
+- Der Proxy bettet die Stylesheets ins HTML ein. Die Seite kommt damit samt
+  Farben und Aufbau in einem Stück an; kein Umspringen mehr beim Seitenwechsel.
+- Fester Ingress-Port 8099 und wieder ein Watchdog auf
+  `http://[HOST]:8099/api/health`, der Proxy und Node64 zusammen prüft.
+- Sauberes Beenden: das Startskript beendet beide Prozesse und meldet 0 zurück;
+  vorher stand beim Stoppen ein Fehler im Protokoll.
+
 ## 1.7.14.2
 
 - Kein weißes Aufblitzen mehr beim Seitenwechsel: der Ingress-Proxy setzt die

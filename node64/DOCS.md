@@ -24,9 +24,15 @@ Die App läuft im Host-Netz (`host_network`), weil die Module feste Ports binden
 **Direkter Zugriff.** Die Option `direct_access` (Standard aus) entscheidet, ob
 die Oberfläche zusätzlich im LAN unter `http://<host>:8080` erreichbar ist.
 Ausgeschaltet lauscht sie nur im Container und ist ausschließlich über Home
-Assistant erreichbar; „Öffnen" und der Watchdog bleiben auf 8080 und laufen dann
-ins Leere. Die Module sind nicht betroffen: DNS64, PROXY64 und DoT/DoQ binden
-ihre Ports unabhängig davon.
+Assistant erreichbar; „Öffnen" bleibt dann auf 8080 und läuft ins Leere. Die
+Module sind nicht betroffen: DNS64, PROXY64 und DoT/DoQ binden ihre Ports
+unabhängig davon.
+
+**Ingress-Port 8099 und Watchdog.** Der Proxy lauscht fest auf 8099 (im
+Host-Netz, muss auf dem Host frei sein) und nimmt nur Verbindungen aus dem
+Supervisor-Netz an. Der Watchdog prüft `http://[HOST]:8099/api/health`; der
+Proxy reicht das an Node64 weiter, geprüft werden also Proxy und Node64
+zusammen.
 
 **Nur 8080 und 8443 stehen in der Add-on-Konfiguration.** Alle übrigen Ports
 gehören den Modulen, sind nur offen, solange das Modul läuft, und werden in der
@@ -60,8 +66,13 @@ Supervisor-Netz.
   die Oberfläche zusätzlich im LAN unter `http://<host>:8080` offen ist. Ist sie
   aus, lauscht Node64 nur auf Loopback und ist allein über Home Assistant
   erreichbar.
-- **Watchdog:** Das Add-on hat keinen mehr, weil er fest auf 8080 zeigen würde.
-  Ob Node64 läuft, zeigt Home Assistant über den Ingress-Port.
+- **Watchdog:** prüft `http://[HOST]:8099/api/health`, also den Proxy, der an
+  Node64 weiterreicht. Port 8099 ist fest, weil ein vom Supervisor vergebener
+  Port in der config.yaml nicht eintragbar wäre.
+- **Flackern:** Node64 setzt seinen Hintergrund erst über `design-new.css`, der
+  Browser malt bis dahin seine eigene Fläche. Der Proxy bettet die
+  Stylesheets deshalb direkt ins HTML ein, damit die Seite beim ersten
+  Zeichnen schon fertig aussieht.
 
 ## Updates
 

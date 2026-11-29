@@ -38,19 +38,9 @@ if [ "$DIRECT_ACCESS" = "false" ]; then
 	echo "Direkter Zugriff aus: Oberfläche nur über Home Assistant (Ingress)."
 fi
 
-# Ingress-Port: mit "ingress_port: 0" vergibt der Supervisor im Host-Netz einen
-# freien Port und nennt ihn unter /addons/self/info.
-INGRESS_PORT=""
-if [ -n "${SUPERVISOR_TOKEN:-}" ]; then
-	info=$(wget -qO- --timeout=5 \
-		--header="Authorization: Bearer ${SUPERVISOR_TOKEN}" \
-		http://supervisor/addons/self/info 2>/dev/null || true)
-	INGRESS_PORT=$(printf '%s' "$info" | jq -r '.data.ingress_port // empty' 2>/dev/null || true)
-fi
-if [ -z "$INGRESS_PORT" ] || [ "$INGRESS_PORT" = "0" ]; then
-	INGRESS_PORT=8099
-	echo "Ingress-Port vom Supervisor nicht ermittelt, nehme ${INGRESS_PORT}."
-fi
+# Fester Ingress-Port: er steht so in der config.yaml (ingress_port) und im
+# Watchdog; ein vom Supervisor vergebener Port waere dort nicht eintragbar.
+INGRESS_PORT="${INGRESS_PORT:-8099}"
 
 mkdir -p "$NODE64_DATA_DIR"
 chown 65532:65532 "$NODE64_DATA_DIR"
@@ -63,7 +53,33 @@ NODE_PID=$!
 	--upstream "127.0.0.1:${HTTP_PORT}" &
 INGRESS_PID=$!
 
-trap 'kill -TERM "$NODE_PID" "$INGRESS_PID" 2>/dev/null || true' TERM INT
+# Stopp: beide Prozesse beenden, auf sie warten und mit 0 zurueckmelden. Sonst
+# endet das Skript mit dem Signal-Rueckgabewert (143) und der Supervisor
+# protokolliert den Stopp als Fehler.
+stop() {
+	kill -TERM "$NODE_PID" "$INGRESS_PID" 2>/dev/null || true
+	wait "$NODE_PID" 2>/dev/null || true
+	wait "$INGRESS_PID" 2>/dev/null || true
+	exit 0
+}
+trap stop TERM INT
 
-# Stirbt Node64, endet auch das Add-on (der Supervisor startet es neu).
-wait "$NODE_PID"
+# Beide Prozesse bewachen: stirbt einer, endet das Add-on (der Supervisor
+# startet es neu). Stirbt Node64, wird sein Status uebernommen.
+while :; do
+	if ! kill -0 "$NODE_PID" 2>/dev/null; then
+		wait "$NODE_PID" 2>/dev/null
+		STATUS=$?
+		echo "Node64 beendet mit Status ${STATUS}."
+		kill -TERM "$INGRESS_PID" 2>/dev/null || true
+		[ "$STATUS" -eq 0 ] && exit 0
+		exit "$STATUS"
+	fi
+	if ! kill -0 "$INGRESS_PID" 2>/dev/null; then
+		echo "Ingress-Proxy beendet - Add-on endet mit Fehler (Port ${INGRESS_PORT} belegt?)."
+		kill -TERM "$NODE_PID" 2>/dev/null || true
+		wait "$NODE_PID" 2>/dev/null || true
+		exit 1
+	fi
+	sleep 2
+done

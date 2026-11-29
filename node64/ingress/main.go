@@ -22,9 +22,11 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
-	"time"
 	"strings"
+	"sync"
+	"time"
 )
 
 // maxBody: groessere Antworten gehen unveraendert durch (Downloads, Zertifikate,
@@ -48,10 +50,11 @@ func main() {
 
 	proxy := httputil.NewSingleHostReverseProxy(u)
 	proxy.FlushInterval = -1 // Streams sofort weitergeben
+	css := newCSSStore(*upstream)
 	proxy.ModifyResponse = func(res *http.Response) error {
 		p, _ := res.Request.Context().Value(prefixKey{}).(string)
 		rewriteHeaders(res, p)
-		return rewriteBody(res, p)
+		return rewriteBody(res, p, css)
 	}
 	proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
 		log.Printf("upstream: %v", err)
@@ -215,7 +218,7 @@ func rewriteCookiePath(c, p string) string {
 
 // rewriteBody schreibt nur Textantworten um (HTML, CSS, JavaScript, Text).
 // Bilder, Zertifikate, Backups und alles andere gehen unveraendert durch.
-func rewriteBody(res *http.Response, p string) error {
+func rewriteBody(res *http.Response, p string, css *cssStore) error {
 	if p == "" || res.Body == nil || res.StatusCode == http.StatusNotModified {
 		return nil
 	}
@@ -234,8 +237,13 @@ func rewriteBody(res *http.Response, p string) error {
 	res.Body.Close()
 	out := body
 	if int64(len(body)) <= maxBody {
-		out = rewriteText(body, p)
-		if strings.HasPrefix(ct, "text/html") {
+		isHTML := strings.HasPrefix(ct, "text/html")
+		s := string(body)
+		if isHTML {
+			s = inlineCSS(s, css) // vor dem Umschreiben, die href sind dort noch absolut
+		}
+		out = rewriteText([]byte(s), p)
+		if isHTML {
 			out = []byte(injectBackdrop(string(out)))
 		}
 	}
@@ -245,16 +253,108 @@ func rewriteBody(res *http.Response, p string) error {
 	return nil
 }
 
+// cssStore haelt die Stylesheets, die ins HTML eingebettet werden. Sie werden
+// einmal bei Node64 abgerufen und danach aus dem Speicher bedient; die Dateien
+// tragen eine Version in der Abfrage (?v=1.7.14) und aendern sich zwischen
+// Releases nicht.
+type cssStore struct {
+	base  string
+	mu    sync.Mutex
+	files map[string][]byte
+}
+
+func newCSSStore(upstream string) *cssStore {
+	return &cssStore{base: "http://" + upstream, files: map[string][]byte{}}
+}
+
+func (c *cssStore) get(href string) ([]byte, bool) {
+	path := href
+	if i := strings.IndexByte(path, '?'); i >= 0 {
+		path = path[:i]
+	}
+	c.mu.Lock()
+	b, ok := c.files[path]
+	c.mu.Unlock()
+	if ok {
+		return b, true
+	}
+	cl := &http.Client{Timeout: 5 * time.Second}
+	res, err := cl.Get(c.base + path)
+	if err != nil {
+		log.Printf("css %s: %v", path, err)
+		return nil, false
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		log.Printf("css %s: status %d", path, res.StatusCode)
+		return nil, false
+	}
+	b, err = io.ReadAll(io.LimitReader(res.Body, maxBody))
+	if err != nil {
+		return nil, false
+	}
+	b = absolutizeCSS(b, path)
+	c.mu.Lock()
+	c.files[path] = b
+	c.mu.Unlock()
+	return b, true
+}
+
+var (
+	linkTagRe = regexp.MustCompile(`<link[^>]*>`)
+	hrefAttr  = regexp.MustCompile(`href="([^"]*)"`)
+	cssURLRe  = regexp.MustCompile(`url\(\s*(['"]?)([^'")]+)(['"]?)\s*\)`)
+)
+
+// inlineCSS ersetzt die Stylesheet-Verweise durch den Dateiinhalt. Damit kommt
+// die Seite samt Farben und Aufbau in einem Stueck an, und der Browser zeichnet
+// beim ersten Mal schon richtig.
+func inlineCSS(html string, c *cssStore) string {
+	return linkTagRe.ReplaceAllStringFunc(html, func(tag string) string {
+		if !strings.Contains(tag, `rel="stylesheet"`) {
+			return tag
+		}
+		m := hrefAttr.FindStringSubmatch(tag)
+		if m == nil || !strings.HasPrefix(m[1], "/static/css/") {
+			return tag
+		}
+		b, ok := c.get(m[1])
+		if !ok {
+			return tag
+		}
+		return `<style data-css="` + m[1] + `">` + string(b) + `</style>`
+	})
+}
+
+// absolutizeCSS loest relative url(...) gegen den Ordner der CSS-Datei auf.
+// Eingebettet wuerde der Browser sie sonst gegen die Seite aufloesen.
+func absolutizeCSS(in []byte, path string) []byte {
+	dir := path[:strings.LastIndexByte(path, '/')+1]
+	return cssURLRe.ReplaceAllFunc(in, func(m []byte) []byte {
+		sub := cssURLRe.FindSubmatch(m)
+		if sub == nil {
+			return m
+		}
+		v := string(sub[2])
+		for _, skip := range []string{"/", "data:", "http:", "https:", "#"} {
+			if strings.HasPrefix(v, skip) {
+				return m
+			}
+		}
+		return []byte("url(" + string(sub[1]) + dir + v + string(sub[3]) + ")")
+	})
+}
+
 // backdrop: Node64 setzt seinen Hintergrund nur auf body und nur in
 // design-new.css. Bis diese Datei geladen und angewandt ist, malt der Browser
-// die Standardflaeche - bei jedem vollen Seitenaufruf ein weisses Aufblitzen.
-// Die Regel direkt hinter <html> setzt die Farbe schon vor dem ersten Zeichnen.
-// Werte aus design-new.css: hell #f5f6f8, dunkel #0d1014.
+// die Standardflaeche - bei jedem vollen Seitenaufruf ein Aufblitzen. Die Regel
+// direkt hinter <html> macht die Flaeche durchsichtig: im Ingress scheint damit
+// Home Assitants Hintergrund durch, und es gibt keine Kante zwischen zwei Tönen.
 const backdrop = `<style id="n64-ingress-backdrop">` +
-	`html{background-color:#f5f6f8;color-scheme:light}` +
-	`@media (prefers-color-scheme:dark){html:not([data-bs-theme="light"]){background-color:#0d1014;color-scheme:dark}}` +
-	`[data-bs-theme="dark"]{background-color:#0d1014;color-scheme:dark}` +
-	`[data-bs-theme="light"]{background-color:#f5f6f8;color-scheme:light}` +
+	`html{background-color:transparent;color-scheme:light}` +
+	`@media (prefers-color-scheme:dark){html:not([data-bs-theme="light"]){color-scheme:dark}}` +
+	`[data-bs-theme="dark"]{color-scheme:dark}` +
+	`[data-bs-theme="light"]{color-scheme:light}` +
 	`</style>`
 
 // injectBackdrop haengt die Regel direkt hinter das oeffnende html-Tag.

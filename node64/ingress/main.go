@@ -235,11 +235,44 @@ func rewriteBody(res *http.Response, p string) error {
 	out := body
 	if int64(len(body)) <= maxBody {
 		out = rewriteText(body, p)
+		if strings.HasPrefix(ct, "text/html") {
+			out = []byte(injectBackdrop(string(out)))
+		}
 	}
 	res.Body = io.NopCloser(bytes.NewReader(out))
 	res.ContentLength = int64(len(out))
 	res.Header.Set("Content-Length", strconv.Itoa(len(out)))
 	return nil
+}
+
+// backdrop: Node64 setzt seinen Hintergrund nur auf body und nur in
+// design-new.css. Bis diese Datei geladen und angewandt ist, malt der Browser
+// die Standardflaeche - bei jedem vollen Seitenaufruf ein weisses Aufblitzen.
+// Die Regel direkt hinter <html> setzt die Farbe schon vor dem ersten Zeichnen.
+// Werte aus design-new.css: hell #f5f6f8, dunkel #0d1014.
+const backdrop = `<style id="n64-ingress-backdrop">` +
+	`html{background-color:#f5f6f8;color-scheme:light}` +
+	`@media (prefers-color-scheme:dark){html:not([data-bs-theme="light"]){background-color:#0d1014;color-scheme:dark}}` +
+	`[data-bs-theme="dark"]{background-color:#0d1014;color-scheme:dark}` +
+	`[data-bs-theme="light"]{background-color:#f5f6f8;color-scheme:light}` +
+	`</style>`
+
+// injectBackdrop haengt die Regel direkt hinter das oeffnende html-Tag.
+func injectBackdrop(s string) string {
+	if strings.Contains(s, "n64-ingress-backdrop") {
+		return s
+	}
+	lower := strings.ToLower(s)
+	i := strings.Index(lower, "<html")
+	if i < 0 {
+		return s
+	}
+	j := strings.IndexByte(lower[i:], '>')
+	if j < 0 {
+		return s
+	}
+	end := i + j + 1
+	return s[:end] + backdrop + s[end:]
 }
 
 // rewriteText setzt das Praefix vor absolute Pfade in Anfuehrungszeichen

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.14.2
+
+- Kein weißes Aufblitzen mehr beim Seitenwechsel: der Ingress-Proxy setzt die
+  Hintergrundfarbe direkt am `html`-Element (dunkel `#0d1014`, hell `#f5f6f8`),
+  bevor Node64s Stylesheet geladen ist. Node64 selbst setzt die Farbe nur auf
+  `body` und erst über `design-new.css`.
+
 ## 1.7.14.1
 
 - Oberfläche im Ingress: „Open Web UI" öffnet Node64 innerhalb von Home

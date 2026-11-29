@@ -18,6 +18,14 @@ configuration:
       Encryption, 80 and 443 under Settings → Ports (card "Shared entrance"),
       6466 and 162 under Monitor64 → Settings. They are open only while the
       module runs.
+  direct_access:
+    name: "Direct access (port 8080)"
+    description: >-
+      Off (default): the web interface listens only inside the container and
+      is reachable through Home Assistant (ingress) alone. On: also in the LAN
+      at http://host:8080. Only worth turning on if you want the interface
+      directly – it is then open on the network too. DNS64, PROXY64, DoT/DoQ
+      are not affected; their ports stay as they are.
   https_port:
     name: "Additional HTTPS port"
     description: >-

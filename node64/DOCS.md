@@ -11,15 +11,22 @@ Die App läuft im Host-Netz (`host_network`), weil die Module feste Ports binden
 
 | Port | Modul | Einstellbar |
 | --- | --- | --- |
-| 8080/tcp | Oberfläche, HTTP und HTTPS | Add-on-Konfiguration (`http_port`) oder *Einstellungen → Allgemein*, Karte „Erreichbarkeit dieser Node" |
-| 8443/tcp | zusätzlicher HTTPS-Port | Add-on-Konfiguration (`https_port`, Standard 0 = aus) oder dieselbe Karte |
-| 53/udp, 53/tcp | DNS64 | *DNS64 → Einstellungen*, Feld „Port" |
-| 853/tcp, 853/udp | DNS64 (DoT, DoQ) | *DNS64 → Verschlüsselung* |
-| 80/tcp | gemeinsamer Eingang: PROXY64, Let's Encrypt (HTTP-01) | *Einstellungen → Ports*, Karte „Gemeinsamer Eingang" |
-| 443/tcp, 443/udp | gemeinsamer Eingang: PROXY64, DoH, HTTP/3 | *Einstellungen → Ports*, Karte „Gemeinsamer Eingang" |
-| 6466/tcp | Monitor64-Lauscher für Agenten im Push-Betrieb | *Monitor64 → Einstellungen*, Feld „Push-Port" |
-| 162/udp | Monitor64 SNMP-Traps | *Monitor64 → Einstellungen*, Feld „Trap-Port" |
+| 8080/tcp | Oberfläche, HTTP und HTTPS | Add-on-Konfiguration (`http_port`) oder *Einstellungen → Allgemein → Erreichbarkeit* |
+| 8443/tcp | zusätzlicher HTTPS-Port | Add-on-Konfiguration (`https_port`, Standard 0 = aus) |
+| 53/udp, 53/tcp | DNS64 | DNS64 → Einstellungen (`dns64.port`) |
+| 853/tcp, 853/udp | DNS64 (DoT, DoQ) | DNS64 → Einstellungen (`dns64.dot_port`) |
+| 80/tcp | gemeinsamer Eingang: PROXY64, Let's Encrypt (HTTP-01) | Einstellungen → Ports (`edge.http_port`) |
+| 443/tcp, 443/udp | gemeinsamer Eingang: PROXY64, DoH, HTTP/3 | Einstellungen → Ports (`edge.https_port`) |
+| 6466/tcp | Monitor64-Lauscher für Agenten im Push-Betrieb | Monitor64 (`monitor64.push_port`) |
+| 162/udp | Monitor64 SNMP-Traps | Monitor64, Traps-Einstellung |
 | 67/udp | DHCP in DNS64 | nicht einstellbar |
+
+**Direkter Zugriff.** Die Option `direct_access` (Standard aus) entscheidet, ob
+die Oberfläche zusätzlich im LAN unter `http://<host>:8080` erreichbar ist.
+Ausgeschaltet lauscht sie nur im Container und ist ausschließlich über Home
+Assistant erreichbar; „Öffnen" und der Watchdog bleiben auf 8080 und laufen dann
+ins Leere. Die Module sind nicht betroffen: DNS64, PROXY64 und DoT/DoQ binden
+ihre Ports unabhängig davon.
 
 **Nur 8080 und 8443 stehen in der Add-on-Konfiguration.** Alle übrigen Ports
 gehören den Modulen, sind nur offen, solange das Modul läuft, und werden in der
@@ -36,6 +43,25 @@ Wird `http_port` geändert, bleiben „Öffnen“ und der Watchdog des Add-ons a
 8080 stehen: die Oberfläche dann von Hand unter `http://<host>:<port>` aufrufen.
 Ist 8080 belegt, startet Node64 nicht, sondern läuft in eine Neustartschleife –
 im Add-on-Log steht „listen … address already in use“.
+
+## In Home Assistant
+
+Die Oberfläche läuft im Ingress: „Open Web UI" öffnet sie innerhalb von Home
+Assistant, auch über die Cloud, ohne dass ein Port des Add-ons nach außen offen
+sein muss. Ein kleiner Proxy davor setzt das Pfadpräfix, das Home Assistant
+vorgibt, vor Node64s absolute Links; erlaubt sind nur Verbindungen aus dem
+Supervisor-Netz.
+
+- **Anmeldung:** die normale Node64-Anmeldung im Fenster — nicht die
+  HA-Anmeldung. Home Assistant entscheidet nur, wer das Panel sehen darf.
+- **Seitenleiste:** unter dem Add-on „In Seitenleiste anzeigen" einschalten,
+  dann steht Node64 mit dem Symbol `mdi:server-network` links in der Leiste.
+- **Direkter Zugriff:** die Option `direct_access` (Standard aus) entscheidet, ob
+  die Oberfläche zusätzlich im LAN unter `http://<host>:8080` offen ist. Ist sie
+  aus, lauscht Node64 nur auf Loopback und ist allein über Home Assistant
+  erreichbar.
+- **Watchdog:** Das Add-on hat keinen mehr, weil er fest auf 8080 zeigen würde.
+  Ob Node64 läuft, zeigt Home Assistant über den Ingress-Port.
 
 ## Updates
 

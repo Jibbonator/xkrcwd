@@ -18,6 +18,14 @@ configuration:
       Einstellungen, 853 unter DNS64 → Verschlüsselung, 80 und 443 unter
       Einstellungen → Ports (Karte „Gemeinsamer Eingang"), 6466 und 162 unter
       Monitor64 → Einstellungen. Sie sind nur offen, solange das Modul läuft.
+  direct_access:
+    name: "Direkter Zugriff (Port 8080)"
+    description: >-
+      Aus (Standard): Die Oberfläche lauscht nur im Container und ist
+      ausschließlich über Home Assistant (Ingress) erreichbar. An: zusätzlich
+      im LAN unter http://host:8080. Einschalten lohnt nur, wenn du direkt auf
+      die Oberfläche willst – dann ist sie auch im Netz offen. DNS64, PROXY64
+      und DoT/DoQ sind nicht betroffen, ihre Ports bleiben, wie sie sind.
   https_port:
     name: "Zusätzlicher HTTPS-Port"
     description: >-

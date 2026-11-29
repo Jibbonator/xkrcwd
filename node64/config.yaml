@@ -1,5 +1,5 @@
 name: Node64
-version: "1.7.14"
+version: "1.7.14-1"
 slug: node64
 description: Node64 by ipv64.net – Healthchecks, DNS64, PROXY64, DynDNS, Monitor64, IPAM64, Honeypot64
 url: https://github.com/ipv64net/node64
@@ -17,7 +17,11 @@ options:
   log_level: info
   admin_user: ""
   admin_password: ""
+  http_port: 8080
+  https_port: 0
 schema:
   log_level: list(debug|info|warn|error)
   admin_user: str?
   admin_password: password?
+  http_port: int(1,65535)
+  https_port: int(0,65535)

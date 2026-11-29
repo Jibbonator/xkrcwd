@@ -1,0 +1,26 @@
+configuration:
+  log_level:
+    name: "Log level"
+    description: "How much detail Node64 writes to the log."
+  admin_user:
+    name: "Admin user"
+    description: "Optional: user created on first start. Only together with a password."
+  admin_password:
+    name: "Admin password"
+    description: "Optional: password for that user, at least 8 characters."
+  http_port:
+    name: "Web port"
+    description: >-
+      Port of the web interface, HTTP and HTTPS, default 8080. The add-on's
+      open button and watchdog stay on 8080 – with a different port open the
+      interface manually at http://host:port. All other ports are not set
+      here but in the modules: 53 under DNS64 → Settings, 853 under DNS64 →
+      Encryption, 80 and 443 under Settings → Ports (card "Shared entrance"),
+      6466 and 162 under Monitor64 → Settings. They are open only while the
+      module runs.
+  https_port:
+    name: "Additional HTTPS port"
+    description: >-
+      0 = off (default). An HTTPS-only port next to the web port; the web
+      port speaks HTTPS anyway. All other ports belong to the modules, not
+      to this configuration.

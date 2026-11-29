@@ -5,21 +5,37 @@ mit DHCP), PROXY64/CDN64 (Reverse Proxy), DynDNS, Monitor64, IPAM64, Zertifikate
 und Honeypot64. Ein Go-Binary, SQLite, eingebettete Weboberfläche – alles unter
 `/data`.
 
-## Netzerk
+## Netzwerk
 
 Die App läuft im Host-Netz (`host_network`), weil die Module feste Ports binden:
 
-| Port | Modul |
-| --- | --- |
-| 8080/tcp | Weboberfläche |
-| 53/udp, 53/tcp | DNS64 |
-| 80/tcp, 443/tcp | PROXY64, DNS64 (DoH) |
-| 853/tcp, 853/udp | DNS64 (DoT, DoQ) |
-| 6465/tcp | Monitor64-Agent (nur wenn genutzt) |
-| 162/udp | Monitor64 SNMP-Traps (nur wenn genutzt) |
+| Port | Modul | Einstellbar |
+| --- | --- | --- |
+| 8080/tcp | Oberfläche, HTTP und HTTPS | Add-on-Konfiguration (`http_port`) oder *Einstellungen → Allgemein*, Karte „Erreichbarkeit dieser Node" |
+| 8443/tcp | zusätzlicher HTTPS-Port | Add-on-Konfiguration (`https_port`, Standard 0 = aus) oder dieselbe Karte |
+| 53/udp, 53/tcp | DNS64 | *DNS64 → Einstellungen*, Feld „Port" |
+| 853/tcp, 853/udp | DNS64 (DoT, DoQ) | *DNS64 → Verschlüsselung* |
+| 80/tcp | gemeinsamer Eingang: PROXY64, Let's Encrypt (HTTP-01) | *Einstellungen → Ports*, Karte „Gemeinsamer Eingang" |
+| 443/tcp, 443/udp | gemeinsamer Eingang: PROXY64, DoH, HTTP/3 | *Einstellungen → Ports*, Karte „Gemeinsamer Eingang" |
+| 6466/tcp | Monitor64-Lauscher für Agenten im Push-Betrieb | *Monitor64 → Einstellungen*, Feld „Push-Port" |
+| 162/udp | Monitor64 SNMP-Traps | *Monitor64 → Einstellungen*, Feld „Trap-Port" |
+| 67/udp | DHCP in DNS64 | nicht einstellbar |
 
-Alle Ports müssen auf dem HAOS-Host frei sein. Nach dem Start die Oberfläche
-unter `http://<haos-host>:8080` öffnen; der Assistent legt das Admin-Konto an.
+**Nur 8080 und 8443 stehen in der Add-on-Konfiguration.** Alle übrigen Ports
+gehören den Modulen, sind nur offen, solange das Modul läuft, und werden in der
+Oberfläche geändert. 80/443 öffnet der gemeinsame Eingang erst, wenn PROXY64
+oder Let's Encrypt sie brauchen; ohne diese Module bleiben sie zu. Alle Ports
+müssen auf dem HAOS-Host frei sein.
+
+Nach dem Start die Oberfläche unter `http://<haos-host>:8080` öffnen; der
+Assistent legt das Admin-Konto an. Seit Node64 1.7.11 leitet sie Seitenaufrufe
+auf HTTPS mit selbstsigniertem Zertifikat um – abschaltbar unter
+*Einstellungen → Allgemein → Erreichbarkeit* („HTTP auf HTTPS umleiten“).
+
+Wird `http_port` geändert, bleiben „Öffnen“ und der Watchdog des Add-ons auf
+8080 stehen: die Oberfläche dann von Hand unter `http://<host>:<port>` aufrufen.
+Ist 8080 belegt, startet Node64 nicht, sondern läuft in eine Neustartschleife –
+im Add-on-Log steht „listen … address already in use“.
 
 ## Updates
 

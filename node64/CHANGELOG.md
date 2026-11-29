@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.14-1
+
+- Neue Optionen `http_port` (Standard 8080) und `https_port` (Standard 0 = aus).
+  Sie setzen `NODE64_HTTP_PORT` und `NODE64_HTTPS_PORT` beim Start.
+- Texte zu den Optionen im Konfigurationsformular (`translations/de.yaml`,
+  `en.yaml`): dort steht auch, dass alle übrigen Ports in den Modulen
+  eingestellt werden und nur offen sind, solange das Modul läuft.
+- Hinweis im Log, wenn der Web-Port nicht 8080 ist: „Öffnen“ und Watchdog des
+  Add-ons bleiben auf 8080.
+
 ## 1.7.14
 
 - Node64 auf 1.7.14 (enthält 1.7.11 bis 1.7.14): PROXY64 mit Semikolon in der Abfrage,

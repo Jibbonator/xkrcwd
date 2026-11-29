@@ -16,10 +16,21 @@ opt() { # opt <jq-ausdruck> <standard>
 LOG_LEVEL=$(opt '.log_level' 'info')
 ADMIN_USER=$(opt '.admin_user' '')
 ADMIN_PASSWORD=$(opt '.admin_password' '')
+HTTP_PORT=$(opt '.http_port' '8080')
+HTTPS_PORT=$(opt '.https_port' '0')
 
 export NODE64_LOG_LEVEL="$LOG_LEVEL"
 [ -n "$ADMIN_USER" ] && export NODE64_ADMIN_USER="$ADMIN_USER"
 [ -n "$ADMIN_PASSWORD" ] && export NODE64_ADMIN_PASSWORD="$ADMIN_PASSWORD"
+export NODE64_HTTP_PORT="$HTTP_PORT"
+export NODE64_HTTPS_PORT="$HTTPS_PORT"
+
+# webui und watchdog in config.yaml stehen fest auf 8080; sie können keine Option
+# auswerten. Bei einem anderen Web-Port bleibt der Öffnen-Button deshalb tot.
+if [ "$HTTP_PORT" != "8080" ]; then
+	echo "Hinweis: Web-Port ist ${HTTP_PORT}. Der Öffnen-Button und der Watchdog des"
+	echo "Add-ons bleiben auf 8080. Oberfläche unter http://<host>:${HTTP_PORT} aufrufen."
+fi
 
 mkdir -p "$NODE64_DATA_DIR"
 chown 65532:65532 "$NODE64_DATA_DIR"

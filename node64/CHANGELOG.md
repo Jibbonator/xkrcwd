@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.7.14-2
+## 1.7.14.1
 
 - Oberfläche im Ingress: „Open Web UI" öffnet Node64 innerhalb von Home
   Assistant, auch über die Cloud, ohne offenen Port. Dafür läuft ein kleiner
@@ -9,6 +9,9 @@
   `panel_title: Node64` (im Add-on einschalten).
 - Kein Watchdog mehr: er zeigte fest auf 8080 und hätte das Add-on bei
   ausgeschaltetem direktem Zugriff in eine Neustartschleife geschickt.
+- Versionsschema ab hier mit Punkt (`1.7.14.1`), nicht mehr mit Bindestrich:
+  der Supervisor liest `1.7.14-2` als Vorabvariante und damit als älter als
+  `1.7.14`, das Update wurde deshalb nicht angeboten.
 
 ## 1.7.14-1
 

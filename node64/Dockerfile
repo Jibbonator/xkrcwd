@@ -15,7 +15,7 @@ ARG BUILD_VERSION=0.0.0
 
 RUN apk add --no-cache ca-certificates jq su-exec libcap
 
-COPY --from=ghcr.io/ipv64net/node64:1.7.10 /node64 /usr/local/bin/node64
+COPY --from=ghcr.io/ipv64net/node64:1.7.14 /node64 /usr/local/bin/node64
 RUN setcap cap_net_bind_service,cap_net_raw=+p /usr/local/bin/node64
 
 COPY run.sh /run.sh

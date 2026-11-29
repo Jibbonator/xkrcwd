@@ -1,5 +1,5 @@
 name: Node64
-version: "1.7.10"
+version: "1.7.14"
 slug: node64
 description: Node64 by ipv64.net – Healthchecks, DNS64, PROXY64, DynDNS, Monitor64, IPAM64, Honeypot64
 url: https://github.com/ipv64net/node64

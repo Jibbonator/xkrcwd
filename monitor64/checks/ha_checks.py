@@ -2,6 +2,7 @@
 import datetime
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 
@@ -38,6 +39,26 @@ def options():
 
 
 OPT = options()
+STATE_FILE = "/data/ha_checks_state.json"
+
+
+def state_load():
+    try:
+        with open(STATE_FILE) as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+STATE = state_load()
+
+
+def state_save():
+    try:
+        with open(STATE_FILE, "w") as f:
+            json.dump(STATE, f)
+    except Exception:
+        pass
 
 
 def opt(name, default):
@@ -56,14 +77,34 @@ def grace_min():
         return 10.0
 
 
-def in_grace(st):
-    # Solange eine Entitaet kuerzer als grace_min auf unavailable/unknown steht, noch kein Alarm.
+def grace_for(scope):
+    try:
+        v = float(opt("grace_" + scope + "_min", 0) or 0)
+    except Exception:
+        v = 0.0
+    return v if v > 0 else grace_min()
+
+
+def bad_since(key, bad):
+    now = time.time()
+    if not bad:
+        STATE.pop(key, None)
+        return 0.0
+    t = STATE.get(key)
+    if t is None:
+        STATE[key] = now
+        return 0.0
+    return max(0.0, now - float(t))
+
+
+def in_grace(st, minutes=None):
+    # Solange eine Entitaet kuerzer als die Karenz auf unavailable/unknown steht, noch kein Alarm.
     try:
         ts = datetime.datetime.fromisoformat(str(st.get("last_changed", "")).replace("Z", "+00:00"))
         if ts.tzinfo is None:
             ts = ts.replace(tzinfo=datetime.timezone.utc)
         now = datetime.datetime.now(datetime.timezone.utc)
-        return (now - ts.astimezone(datetime.timezone.utc)).total_seconds() < grace_min() * 60.0
+        return (now - ts.astimezone(datetime.timezone.utc)).total_seconds() < (grace_min() if minutes is None else minutes) * 60.0
     except Exception:
         return False
 
@@ -130,13 +171,19 @@ def check_backup_state():
         return
     state = str(st.get("state", ""))
     if state in ("unavailable", "unknown"):
-        if in_grace(st):
+        if in_grace(st, grace_for("backup_state")):
             emit(0, "Home Assistant Backup Zustand", None)
         else:
             emit(3, "Home Assistant Backup Zustand", ["busy=0"])
         return
-    busy = 0 if state == "idle" else 1
-    emit(0 if busy == 0 else 1, "Home Assistant Backup Zustand", ["busy=%d" % busy])
+    if state == "idle":
+        emit(0, "Home Assistant Backup Zustand", ["busy=0"])
+        return
+    ok = set(str(x).lower() for x in (opt("backup_busy_ok", []) or []))
+    if state.lower() in ok and in_grace(st, grace_for("backup_state")):
+        emit(0, "Home Assistant Backup Zustand", ["busy=0"])
+        return
+    emit(1, "Home Assistant Backup Zustand", ["busy=1"])
 
 
 def check_db():
@@ -147,7 +194,7 @@ def check_db():
         return
     state = str(st.get("state", ""))
     if state in ("unavailable", "unknown"):
-        if in_grace(st):
+        if in_grace(st, grace_for("db")):
             emit(0, "Home Assistant DB Groesse GB", None)
         else:
             emit(3, "Home Assistant DB Groesse GB", ["gb=0"])
@@ -170,7 +217,11 @@ def check_updates():
                     pending += 1
         except Exception:
             pending = 0
-    emit(0, "Home Assistant Updates", ["pending=%d" % pending])
+    try:
+        above = int(opt("updates_warn_above", 0) or 0)
+    except Exception:
+        above = 0
+    emit(1 if above > 0 and pending >= above else 0, "Home Assistant Updates", ["pending=%d" % pending])
 
 
 def ws_entries():
@@ -211,7 +262,15 @@ def check_integrations():
             if str(e.get("domain", "")).lower() in ignore or str(e.get("title", "")).lower() in ignore:
                 continue
             failed.append(e)
-    emit(0 if not failed else 2, "Home Assistant Integrationen", ["failed=%d" % len(failed)])
+    if not failed:
+        bad_since("integrations", False)
+        emit(0, "Home Assistant Integrationen", ["failed=0"])
+        return
+    if bad_since("integrations", True) < grace_for("integrations") * 60.0:
+        emit(0, "Home Assistant Integrationen", ["failed=%d" % len(failed)])
+        return
+    crit = any(str(e.get("state", "")) != "setup_retry" for e in failed)
+    emit(2 if crit else 1, "Home Assistant Integrationen", ["failed=%d" % len(failed)])
 
 
 def check_custom():
@@ -269,7 +328,7 @@ def check_custom():
                     emit(3, label, None, "Bedingung unlesbar")
                     break
                 if state.lower() in ("unavailable", "unknown"):
-                    if in_grace(st):
+                    if in_grace(st, grace_for("custom")):
                         emit(0, label, None)
                     else:
                         emit(3, label, ["value=0"])
@@ -298,7 +357,7 @@ def check_watch():
         if st is None:
             continue
         bad = str(st.get("state", "")) in ("unavailable", "unknown")
-        if bad and in_grace(st):
+        if bad and in_grace(st, grace_for("watch")):
             emit(0, name, None)
             continue
         emit(0 if not bad else 2, name, ["ok=%d" % (0 if bad else 1)])
@@ -320,6 +379,7 @@ def main():
         check_integrations()
     check_custom()
     check_watch()
+    state_save()
 
 
 if __name__ == "__main__":

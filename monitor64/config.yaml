@@ -1,5 +1,5 @@
 name: Monitor64
-version: "0.1.11-6"
+version: "0.1.11-7"
 slug: monitor64
 description: Monitor64-Agent (6465), read-only Docker-Proxy (2376) und Home-Assistant-Checks
 arch:
@@ -43,6 +43,16 @@ options:
   backup_crit_h: 96
   db_warn_gb: 8
   db_crit_gb: 12
+  backup_busy_ok:
+    - create_backup
+    - receive_backup
+    - restore_backup
+  grace_backup_state_min: 60
+  grace_db_min: 0
+  grace_integrations_min: 10
+  grace_custom_min: 0
+  grace_watch_min: 0
+  updates_warn_above: 0
 schema:
   keys:
     - str
@@ -71,3 +81,11 @@ schema:
   backup_crit_h: int(1,8760)
   db_warn_gb: float(0.1,1000)
   db_crit_gb: float(0.1,1000)
+  backup_busy_ok:
+    - str
+  grace_backup_state_min: int(0,1440)
+  grace_db_min: int(0,1440)
+  grace_integrations_min: int(0,1440)
+  grace_custom_min: int(0,1440)
+  grace_watch_min: int(0,1440)
+  updates_warn_above: int(0,1000)

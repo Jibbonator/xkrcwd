@@ -79,10 +79,17 @@ und erscheinen als eigene Dienste in Monitor64.
 | `entity_backup_last` | `sensor.backup_letztes_erfolgreiches_automatisches_backup` | Entität mit dem Zeitstempel des letzten erfolgreichen Backups (englisch: `sensor.backup_last_successful_automatic_backup`). |
 | `entity_backup_state` | `sensor.backup_backup_manager_zustand` | Zustand des Backup-Managers (englisch: `sensor.backup_backup_manager_state`). |
 | `entity_db_size` | `sensor.db_size` | Entität mit der DB-Größe in kB (z. B. per Command-Line-Sensor). |
+| `backup_busy_ok` | `[create_backup, receive_backup, restore_backup]` | Zustände, die als laufendes Backup gelten. |
+| `grace_backup_state_min` | `60` | Karenz in Minuten, bevor ein laufendes Backup als Problem gilt (`0` = `grace_min`). |
 | `backup_warn_h` | `48` | Warnung ab diesem Alter des letzten Backups in Stunden. |
 | `backup_crit_h` | `96` | Kritisch ab diesem Alter in Stunden. |
 | `db_warn_gb` | `8` | Warnung ab dieser DB-Größe in GB. |
 | `db_crit_gb` | `12` | Kritisch ab dieser DB-Größe in GB. |
+| `grace_integrations_min` | `10` | Karenz in Minuten, bevor Integrationen gemeldet werden (`0` = `grace_min`). |
+| `grace_db_min` | `0` | Karenz für die DB-Größe (`0` = `grace_min`). |
+| `grace_custom_min` | `0` | Karenz für eigene Dienste (`0` = `grace_min`). |
+| `grace_watch_min` | `0` | Karenz für `watch_entities` (`0` = `grace_min`). |
+| `updates_warn_above` | `0` | Warnung ab so vielen verfügbaren Updates (`0` = aus, nur Anzeige). |
 
 ### Eigene Dienste (`custom_services`)
 

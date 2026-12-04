@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.11-7
+
+- Backup-Zustand: `backup_busy_ok` und `grace_backup_state_min`; laufende Backups melden
+  erst nach der Karenz.
+- Integrationen: `grace_integrations_min`; `setup_retry` meldet Warnung, andere Fehler kritisch.
+- Karenz je Check: `grace_db_min`, `grace_custom_min`, `grace_watch_min` (`0` = `grace_min`).
+- Updates: optional `updates_warn_above` (`0` = aus, nur Anzeige).
+
 ## 0.1.11-6
 
 - Check `Home Assistant API` entfernt; der Container läuft über den Docker-Zugang
